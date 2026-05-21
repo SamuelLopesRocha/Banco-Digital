@@ -82,16 +82,19 @@ export class BoletoController {
       }).session(session);
 
       if (!boleto) throw new Error("Boleto não encontrado no sistema ou já foi pago.");
+      if (!contaPagador) throw new Error("Conta nao encontrada.");
       if (contaPagador.saldo < boleto.valor) throw new Error("Saldo insuficiente.");
 
       // 3. Desconta do pagador
-      contaPagador.saldo -= boleto.valor;
+      const saldoAntesPagador = contaPagador.saldo;
+      contaPagador.saldo = Math.round((contaPagador.saldo - boleto.valor) * 100) / 100;
+      const saldoDepoisPagador = contaPagador.saldo;
       await contaPagador.save({ session });
 
       // 4. Se o boleto foi gerado por outra conta no nosso banco, adiciona o dinheiro pra ela
       const contaRecebedor = await Conta.findOne({ numero_conta: boleto.conta_id }).session(session);
       if (contaRecebedor && contaRecebedor.numero_conta !== contaPagador.numero_conta) {
-        contaRecebedor.saldo += boleto.valor;
+        contaRecebedor.saldo = Math.round((contaRecebedor.saldo + boleto.valor) * 100) / 100;
         await contaRecebedor.save({ session });
       }
 
@@ -106,6 +109,8 @@ export class BoletoController {
         conta_destino: boleto.conta_id,
         tipo: 'PAGAMENTO_BOLETO',
         valor: boleto.valor,
+        saldo_antes: saldoAntesPagador,
+        saldo_depois: saldoDepoisPagador,
         descricao: `Pagamento de Boleto`,
         status: 'CONCLUIDA'
       }], { session });

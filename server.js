@@ -17,6 +17,8 @@ import faturaRoutes from './src/routes/fatura_route.js';
 import chavePixRoutes from './src/routes/chave_pix_route.js';
 import cobrancaRoutes from './src/routes/cobranca_routes.js';
 import boletoRoutes from './src/routes/boleto_route.js';
+import emprestimoRoutes from './src/routes/emprestimo_route.js';
+import investimentoRoutes from './src/routes/investimento_route.js';
 
 dotenv.config();
 
@@ -75,6 +77,8 @@ app.use('/faturas', faturaRoutes);
 app.use('/chaves-pix', chavePixRoutes);
 app.use('/cobrancas', cobrancaRoutes);
 app.use('/boletos', boletoRoutes);
+app.use('/emprestimos', emprestimoRoutes);
+app.use('/investimentos', investimentoRoutes);
 
 // 🧪 Rota teste
 app.get('/', (req, res) => {

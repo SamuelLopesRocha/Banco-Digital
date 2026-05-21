@@ -1029,4 +1029,163 @@ export const swaggerPaths = {
       },
     },
   },
+  '/emprestimos/simular': {
+    post: {
+      summary: 'Simular emprestimo pessoal',
+      tags: ['Emprestimos'],
+      security: [{ BearerAuth: [] }],
+      requestBody: {
+        required: true,
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              required: ['valor', 'quantidade_parcelas'],
+              properties: {
+                valor: { type: 'number', example: 2500 },
+                quantidade_parcelas: { type: 'integer', example: 12 },
+              },
+            },
+          },
+        },
+      },
+      responses: {
+        200: {
+          description: 'Simulacao calculada',
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  valor_solicitado: { type: 'number' },
+                  quantidade_parcelas: { type: 'integer' },
+                  taxa_juros_mensal: { type: 'number' },
+                  valor_parcela: { type: 'number' },
+                  valor_total: { type: 'number' },
+                  custo_credito: { type: 'number' },
+                  limite_aprovado: { type: 'number' },
+                  aprovado: { type: 'boolean' },
+                  status_estimado: { type: 'string' },
+                },
+              },
+            },
+          },
+        },
+        ...authErrorResponses,
+        400: errorResponse,
+      },
+    },
+  },
+  '/emprestimos': {
+    post: {
+      summary: 'Contratar emprestimo pessoal',
+      tags: ['Emprestimos'],
+      security: [{ BearerAuth: [] }],
+      requestBody: {
+        required: true,
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              required: ['valor', 'quantidade_parcelas'],
+              properties: {
+                valor: { type: 'number', example: 2500 },
+                quantidade_parcelas: { type: 'integer', example: 12 },
+                objetivo: { type: 'string', example: 'Reforma' },
+              },
+            },
+          },
+        },
+      },
+      responses: {
+        201: { description: 'Emprestimo contratado e creditado na conta', content: { 'application/json': { schema: { $ref: '#/components/schemas/Emprestimo' } } } },
+        ...authErrorResponses,
+        400: errorResponse,
+      },
+    },
+    get: {
+      summary: 'Listar emprestimos do usuario autenticado',
+      tags: ['Emprestimos'],
+      security: [{ BearerAuth: [] }],
+      responses: {
+        200: { description: 'Lista de emprestimos', content: { 'application/json': { schema: { type: 'array', items: { $ref: '#/components/schemas/Emprestimo' } } } } },
+        ...authErrorResponses,
+        500: errorResponse,
+      },
+    },
+  },
+  '/emprestimos/{id}/pagar-parcela': {
+    patch: {
+      summary: 'Pagar proxima parcela do emprestimo',
+      tags: ['Emprestimos'],
+      security: [{ BearerAuth: [] }],
+      parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+      responses: {
+        200: { description: 'Parcela paga', content: { 'application/json': { schema: { $ref: '#/components/schemas/Emprestimo' } } } },
+        ...authErrorResponses,
+        400: errorResponse,
+      },
+    },
+  },
+  '/investimentos/produtos': {
+    get: {
+      summary: 'Listar produtos de investimento disponiveis',
+      tags: ['Investimentos'],
+      security: [{ BearerAuth: [] }],
+      responses: {
+        200: { description: 'Produtos de investimento', content: { 'application/json': { schema: { type: 'array', items: { $ref: '#/components/schemas/ProdutoInvestimento' } } } } },
+        ...authErrorResponses,
+      },
+    },
+  },
+  '/investimentos': {
+    post: {
+      summary: 'Aplicar em produto de investimento',
+      tags: ['Investimentos'],
+      security: [{ BearerAuth: [] }],
+      requestBody: {
+        required: true,
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              required: ['produto_id', 'valor'],
+              properties: {
+                produto_id: { type: 'string', example: 'cdb-atlas' },
+                valor: { type: 'number', example: 200 },
+              },
+            },
+          },
+        },
+      },
+      responses: {
+        201: { description: 'Aplicacao registrada e debitada da conta', content: { 'application/json': { schema: { $ref: '#/components/schemas/Investimento' } } } },
+        ...authErrorResponses,
+        400: errorResponse,
+      },
+    },
+    get: {
+      summary: 'Listar investimentos do usuario autenticado',
+      tags: ['Investimentos'],
+      security: [{ BearerAuth: [] }],
+      responses: {
+        200: { description: 'Lista de investimentos', content: { 'application/json': { schema: { type: 'array', items: { $ref: '#/components/schemas/Investimento' } } } } },
+        ...authErrorResponses,
+        500: errorResponse,
+      },
+    },
+  },
+  '/investimentos/{id}/resgatar': {
+    patch: {
+      summary: 'Resgatar investimento ativo',
+      tags: ['Investimentos'],
+      security: [{ BearerAuth: [] }],
+      parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+      responses: {
+        200: { description: 'Investimento resgatado e creditado na conta', content: { 'application/json': { schema: { $ref: '#/components/schemas/Investimento' } } } },
+        ...authErrorResponses,
+        400: errorResponse,
+      },
+    },
+  },
 };

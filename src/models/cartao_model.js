@@ -9,14 +9,12 @@ const cartaoSchema = new mongoose.Schema({
 
   usuario_id: {
     type: Number,
-    required: true,
-    index: true
+    required: true
   },
 
   conta_id: {
     type: Number,
-    required: true,
-    index: true
+    required: true
   },
 
   numero_cartao: {
@@ -146,7 +144,6 @@ cartaoSchema.virtual('limite_disponivel').get(function () {
 
 cartaoSchema.index({ usuario_id: 1 });
 cartaoSchema.index({ conta_id: 1 });
-cartaoSchema.index({ numero_cartao: 1 });
 
 
 export const Cartao = mongoose.model('Cartao', cartaoSchema);

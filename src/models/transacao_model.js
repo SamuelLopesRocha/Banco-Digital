@@ -24,7 +24,17 @@ const transacaoSchema = new mongoose.Schema({
 
   tipo: {
     type: String,
-    enum: ['DEPOSITO', 'SAQUE', 'PIX_ENVIO', 'PIX_RECEBIMENTO'],
+    enum: [
+      'DEPOSITO',
+      'SAQUE',
+      'PIX_ENVIO',
+      'PIX_RECEBIMENTO',
+      'PAGAMENTO_BOLETO',
+      'EMPRESTIMO_CREDITO',
+      'EMPRESTIMO_PAGAMENTO',
+      'INVESTIMENTO_APLICACAO',
+      'INVESTIMENTO_RESGATE'
+    ],
     required: true
   },
 
