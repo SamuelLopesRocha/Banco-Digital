@@ -15,12 +15,12 @@ const options = {
     },
     servers: [
       {
-        url: 'http://localhost:8000',
-        description: 'Servidor de desenvolvimento',
+        url: '/',
+        description: 'Servidor atual',
       },
       {
-        url: 'https://api.bancoapp.com',
-        description: 'Servidor de producao',
+        url: 'http://localhost:8000',
+        description: 'Servidor local',
       },
     ],
     paths: swaggerPaths,

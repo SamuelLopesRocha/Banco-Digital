@@ -30,6 +30,7 @@ function calcularIdade(data) {
 function gerarNumeroConta() { return Math.floor(100000 + Math.random() * 900000).toString(); }
 function gerarDigito(numero) { return (numero.split('').reduce((acc, n) => acc + parseInt(n), 0) % 10).toString(); }
 function gerarCodigoVerificacao() { return Math.floor(100000 + Math.random() * 900000).toString(); }
+const CODIGO_EXPIRA_MS = 30 * 60 * 1000;
 
 // ===================================
 // CREATE
@@ -77,7 +78,7 @@ export const createUsuario = async (req, res) => {
       senha: senhaHash,
       status_conta: 'INATIVA',
       codigo_verificacao: codigo,
-      codigo_expira: Date.now() + 10 * 60 * 1000, // Expira em 10 min
+      codigo_expira: Date.now() + CODIGO_EXPIRA_MS,
       email_enviado: false
     });
 
@@ -113,7 +114,11 @@ export const createUsuario = async (req, res) => {
 // ===================================
 export const verificarCodigo = async (req, res) => {
   try {
-    const { email, codigo } = req.body;
+    const email = req.body.email?.trim().toLowerCase();
+    const { codigo } = req.body;
+
+    if (!email || !codigo) return res.status(400).json({ error: "E-mail e código são obrigatórios." });
+
     const usuario = await Usuario.findOne({ email });
 
     if (!usuario) return res.status(404).json({ error: "Usuário não encontrado." });
@@ -141,7 +146,7 @@ export const verificarCodigo = async (req, res) => {
 // ===================================
 export const reenviarCodigo = async (req, res) => {
   try {
-    const { email } = req.body;
+    const email = req.body.email?.trim().toLowerCase();
     if (!email) return res.status(400).json({ error: "E-mail é obrigatório." });
 
     const usuario = await Usuario.findOne({ email });
@@ -151,7 +156,7 @@ export const reenviarCodigo = async (req, res) => {
     const novoCodigo = gerarCodigoVerificacao();
 
     usuario.codigo_verificacao = novoCodigo;
-    usuario.codigo_expira = Date.now() + 10 * 60 * 1000;
+    usuario.codigo_expira = Date.now() + CODIGO_EXPIRA_MS;
     usuario.email_enviado = false
 
     await usuario.save();
