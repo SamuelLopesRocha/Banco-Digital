@@ -2,6 +2,7 @@ import { Usuario } from '../models/usuario_model.js';
 import bcrypt from 'bcryptjs';
 import { Conta } from '../models/conta_model.js';
 import { ChavePix } from '../models/chave_pix_model.js'; 
+import mongoose from 'mongoose';
 
 // 🧠 UTILIDADES MANTIDAS
 function validarCPF(cpf) {
@@ -61,42 +62,50 @@ export const createUsuario = async (req, res) => {
     const ultimo = await Usuario.findOne().sort({ usuario_id: -1 });
     const proximoId = ultimo ? ultimo.usuario_id + 1 : 1;
 
-    const codigo = gerarCodigoVerificacao();
+    const session = await mongoose.startSession();
 
-    const novoUsuario = await Usuario.create({
-      usuario_id: proximoId,
-      nome_completo,
-      cpf,
-      data_nascimento,
-      email,
-      telefone,
-      cidade,
-      estado,
-      cep,
-      numero,
-      complemento,
-      senha: senhaHash,
-      status_conta: 'INATIVA',
-      codigo_verificacao: codigo,
-      codigo_expira: Date.now() + CODIGO_EXPIRA_MS,
-      email_enviado: false
-    });
+    try {
+      await session.withTransaction(async () => {
+        const codigo = gerarCodigoVerificacao();
 
-    const numeroConta = gerarNumeroConta();
-    const digito = gerarDigito(numeroConta);
+        const [novoUsuario] = await Usuario.create([{
+          usuario_id: proximoId,
+          nome_completo,
+          cpf,
+          data_nascimento,
+          email,
+          telefone,
+          cidade,
+          estado,
+          cep,
+          numero,
+          complemento,
+          senha: senhaHash,
+          status_conta: 'INATIVA',
+          codigo_verificacao: codigo,
+          codigo_expira: Date.now() + CODIGO_EXPIRA_MS,
+          email_enviado: false
+        }], { session });
 
-    await Conta.create({
-      usuario_id: novoUsuario.usuario_id,
-      agencia: '0001',
-      numero_conta: numeroConta,
-      digito: digito,
-      tipo_conta: 'CORRENTE',
-      saldo: 0,
-      limite_credito: 200,
-      limite_utilizado: 0,
-      taxa_manutencao: 0,
-      permite_cheque_especial: true
-    });
+        const numeroConta = gerarNumeroConta();
+        const digito = gerarDigito(numeroConta);
+
+        await Conta.create([{
+          usuario_id: novoUsuario.usuario_id,
+          agencia: '0001',
+          numero_conta: numeroConta,
+          digito: digito,
+          tipo_conta: 'CORRENTE',
+          saldo: 0,
+          limite_credito: 200,
+          limite_utilizado: 0,
+          taxa_manutencao: 0,
+          permite_cheque_especial: true
+        }], { session });
+      });
+    } finally {
+      await session.endSession();
+    }
 
     // Removido o Fetch. O Node apenas finaliza com sucesso. O RPA em Python caçará este novo usuário em breve.
     return res.status(201).json({
