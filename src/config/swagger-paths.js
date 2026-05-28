@@ -724,16 +724,16 @@ export const swaggerPaths = {
     post: {
       summary: 'Criar ou obter fatura',
       tags: ['Faturas'],
+      security: [{ BearerAuth: [] }],
       requestBody: {
         required: true,
         content: {
           'application/json': {
             schema: {
               type: 'object',
-              required: ['cartao_id', 'conta_id'],
+              required: ['cartao_id'],
               properties: {
                 cartao_id: { type: 'integer', example: 1 },
-                conta_id: { type: 'integer', example: 1 },
                 data_compra: { type: 'string', format: 'date-time', example: '2026-09-12T10:00:00.000Z' },
               },
             },
@@ -750,6 +750,7 @@ export const swaggerPaths = {
     get: {
       summary: 'Listar faturas por cartao',
       tags: ['Faturas'],
+      security: [{ BearerAuth: [] }],
       parameters: [{ name: 'cartao_id', in: 'path', required: true, schema: { type: 'integer' } }],
       responses: {
         200: { description: 'Lista de faturas', content: { 'application/json': { schema: { type: 'array', items: { $ref: '#/components/schemas/Fatura' } } } } },
@@ -761,6 +762,7 @@ export const swaggerPaths = {
     get: {
       summary: 'Buscar fatura por id_fatura',
       tags: ['Faturas'],
+      security: [{ BearerAuth: [] }],
       parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
       responses: {
         200: { description: 'Fatura encontrada', content: { 'application/json': { schema: { $ref: '#/components/schemas/Fatura' } } } },
@@ -772,6 +774,7 @@ export const swaggerPaths = {
     patch: {
       summary: 'Fechar fatura',
       tags: ['Faturas'],
+      security: [{ BearerAuth: [] }],
       parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
       responses: {
         200: { description: 'Fatura fechada', content: { 'application/json': { schema: { $ref: '#/components/schemas/Fatura' } } } },
@@ -783,6 +786,7 @@ export const swaggerPaths = {
     patch: {
       summary: 'Pagar fatura',
       tags: ['Faturas'],
+      security: [{ BearerAuth: [] }],
       parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
       responses: {
         200: {

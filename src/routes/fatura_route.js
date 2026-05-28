@@ -1,7 +1,10 @@
 import express from 'express';
 import { FaturaController } from '../controllers/fatura_controller.js';
+import { authMiddleware } from '../middlewares/auth_middleware.js';
 
 const router = express.Router();
+
+router.use(authMiddleware);
 
 // Criar fatura
 router.post('/', FaturaController.criar);

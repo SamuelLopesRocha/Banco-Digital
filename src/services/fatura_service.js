@@ -18,6 +18,10 @@ export default class FaturaService {
     return numero
   }
 
+  static normalizarUsuarioId(usuario_id) {
+    return this.normalizarIdNumerico(usuario_id, 'usuario_id')
+  }
+
   static normalizarValor(valor, campo = 'Valor') {
     const numero = Number(valor)
 
@@ -40,6 +44,78 @@ export default class FaturaService {
 
   static aplicarSession(query, session) {
     return session ? query.session(session) : query
+  }
+
+  static fimDoDia(data) {
+    const limite = new Date(data)
+    limite.setHours(23, 59, 59, 999)
+    return limite
+  }
+
+  static async atualizarFechamentoAutomatico(fatura, session) {
+    if (!fatura) {
+      return fatura
+    }
+
+    if (
+      fatura.status_fatura === 'ABERTA' &&
+      fatura.data_fechamento &&
+      this.fimDoDia(fatura.data_fechamento).getTime() < Date.now()
+    ) {
+      fatura.status_fatura = 'FECHADA'
+      await fatura.save({ session })
+    }
+
+    return fatura
+  }
+
+  static async atualizarListaFechamentoAutomatico(faturas, session) {
+    for (const fatura of faturas) {
+      await this.atualizarFechamentoAutomatico(fatura, session)
+    }
+
+    return faturas
+  }
+
+  static async buscarCartaoDoUsuarioPorIdCartao(cartao_id, usuario_id, session) {
+    const cartaoId = this.normalizarIdNumerico(cartao_id, 'cartao_id')
+    const usuarioId = this.normalizarUsuarioId(usuario_id)
+
+    const cartao = await this.aplicarSession(
+      Cartao.findOne({
+        id_cartao: cartaoId,
+        usuario_id: usuarioId
+      }),
+      session
+    )
+
+    if (!cartao) {
+      throw new Error('Cartao nao encontrado')
+    }
+
+    return cartao
+  }
+
+  static async garantirFaturaDoUsuario(fatura, usuario_id, session) {
+    if (!fatura) {
+      throw new Error('Fatura nao encontrada')
+    }
+
+    const usuarioId = this.normalizarUsuarioId(usuario_id)
+
+    const cartao = await this.aplicarSession(
+      Cartao.findOne({
+        id_cartao: fatura.cartao_id,
+        usuario_id: usuarioId
+      }),
+      session
+    )
+
+    if (!cartao) {
+      throw new Error('Fatura nao encontrada')
+    }
+
+    return cartao
   }
 
 
@@ -106,7 +182,7 @@ export default class FaturaService {
       }
     }
 
-    return fatura
+    return this.atualizarFechamentoAutomatico(fatura, session)
   }
 
 
@@ -115,12 +191,17 @@ export default class FaturaService {
   // ===============================
   static async criarFatura({
     cartao_id,
-    conta_id,
-    data_compra
+    data_compra,
+    usuario_id
   } = {}) {
-    return this.obterOuCriarFatura({
+    const cartao = await this.buscarCartaoDoUsuarioPorIdCartao(
       cartao_id,
-      conta_id,
+      usuario_id
+    )
+
+    return this.obterOuCriarFatura({
+      cartao_id: cartao.id_cartao,
+      conta_id: cartao.conta_id,
       data_compra
     })
   }
@@ -180,6 +261,8 @@ export default class FaturaService {
       return null
     }
 
+    await this.atualizarFechamentoAutomatico(fatura, session)
+
     if (fatura.status_fatura !== 'ABERTA') {
       throw new Error('Compra em fatura fechada nao pode ser cancelada')
     }
@@ -198,13 +281,18 @@ export default class FaturaService {
   // ===============================
   // LISTAR POR CARTAO
   // ===============================
-  static async listarPorCartao(cartaoId) {
+  static async listarPorCartao(cartaoId, usuario_id) {
 
-    const cartao_id = this.normalizarIdNumerico(cartaoId, 'cartao_id')
+    const cartao = await this.buscarCartaoDoUsuarioPorIdCartao(
+      cartaoId,
+      usuario_id
+    )
 
-    return await Fatura.find({
-      cartao_id
+    const faturas = await Fatura.find({
+      cartao_id: cartao.id_cartao
     }).sort({ mes_referencia: -1 })
+
+    return this.atualizarListaFechamentoAutomatico(faturas)
 
   }
 
@@ -212,7 +300,7 @@ export default class FaturaService {
   // ===============================
   // BUSCAR POR ID
   // ===============================
-  static async buscarPorId(id) {
+  static async buscarPorId(id, usuario_id) {
 
     const id_fatura = this.normalizarIdNumerico(id, 'id_fatura')
 
@@ -224,14 +312,16 @@ export default class FaturaService {
       throw new Error('Fatura nao encontrada')
     }
 
-    return fatura
+    await this.garantirFaturaDoUsuario(fatura, usuario_id)
+
+    return this.atualizarFechamentoAutomatico(fatura)
   }
 
 
   // ===============================
   // FECHAR FATURA
   // ===============================
-  static async fecharFatura(faturaId) {
+  static async fecharFatura(faturaId, usuario_id) {
 
     const id_fatura = this.normalizarIdNumerico(faturaId, 'id_fatura')
 
@@ -241,6 +331,14 @@ export default class FaturaService {
 
     if (!fatura) {
       throw new Error('Fatura nao encontrada')
+    }
+
+    await this.garantirFaturaDoUsuario(fatura, usuario_id)
+
+    await this.atualizarFechamentoAutomatico(fatura)
+
+    if (fatura.status_fatura === 'FECHADA') {
+      return fatura
     }
 
     if (fatura.status_fatura !== 'ABERTA') {
@@ -258,9 +356,10 @@ export default class FaturaService {
   // ===============================
   // PAGAR FATURA
   // ===============================
-  static async pagarFatura(faturaId) {
+  static async pagarFatura(faturaId, usuario_id) {
 
     const id_fatura = this.normalizarIdNumerico(faturaId, 'id_fatura')
+    const usuarioId = this.normalizarUsuarioId(usuario_id)
     const session = await mongoose.startSession()
 
     try {
@@ -274,6 +373,14 @@ export default class FaturaService {
         throw new Error('Fatura nao encontrada')
       }
 
+      const cartao = await this.garantirFaturaDoUsuario(
+        fatura,
+        usuarioId,
+        session
+      )
+
+      await this.atualizarFechamentoAutomatico(fatura, session)
+
       if (fatura.status_fatura === 'PAGA') {
         throw new Error('Fatura ja esta paga')
       }
@@ -283,14 +390,6 @@ export default class FaturaService {
       }
 
       const valorFatura = this.normalizarValor(fatura.valor_total)
-
-      const cartao = await Cartao.findOne({
-        id_cartao: fatura.cartao_id
-      }).session(session)
-
-      if (!cartao) {
-        throw new Error('Cartao nao encontrado')
-      }
 
       const idsConta = [fatura.conta_id, cartao.conta_id]
         .map((valor) => Number(valor))
@@ -306,6 +405,7 @@ export default class FaturaService {
       ]
 
       const conta = await Conta.findOne({
+        usuario_id: usuarioId,
         $or: filtrosConta
       }).session(session)
 

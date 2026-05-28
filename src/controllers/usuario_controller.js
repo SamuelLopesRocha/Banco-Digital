@@ -2,6 +2,7 @@ import { Usuario } from '../models/usuario_model.js';
 import bcrypt from 'bcryptjs';
 import { Conta } from '../models/conta_model.js';
 import { ChavePix } from '../models/chave_pix_model.js'; 
+import fetch from 'node-fetch';
 
 // 🧠 UTILIDADES MANTIDAS
 function validarCPF(cpf) {
@@ -31,6 +32,7 @@ function gerarNumeroConta() { return Math.floor(100000 + Math.random() * 900000)
 function gerarDigito(numero) { return (numero.split('').reduce((acc, n) => acc + parseInt(n), 0) % 10).toString(); }
 function gerarCodigoVerificacao() { return Math.floor(100000 + Math.random() * 900000).toString(); }
 const CODIGO_EXPIRA_MS = 30 * 60 * 1000;
+const DEFAULT_RPA_WAKE_URL = 'https://projeto-banco-rpa-1.onrender.com';
 
 async function gerarProximoUsuarioId() {
   const [ultimoUsuario, ultimaConta] = await Promise.all([
@@ -42,6 +44,27 @@ async function gerarProximoUsuarioId() {
     Number(ultimoUsuario?.usuario_id || 0),
     Number(ultimaConta?.usuario_id || 0)
   ) + 1;
+}
+
+async function acordarRpa(motivo) {
+  const url = process.env.RPA_WAKE_URL || DEFAULT_RPA_WAKE_URL;
+  if (!url) return;
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 60000);
+
+  try {
+    await fetch(url, { method: 'GET', signal: controller.signal });
+    console.log(`RPA acionado: ${motivo}`);
+  } catch (error) {
+    console.warn(`Não foi possível acionar o RPA (${motivo}):`, error.message);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+function acionarRpa(motivo) {
+  void acordarRpa(motivo);
 }
 
 // ===================================
@@ -120,6 +143,8 @@ export const createUsuario = async (req, res) => {
     }
 
     // Removido o Fetch. O Node apenas finaliza com sucesso. O RPA em Python caçará este novo usuário em breve.
+    acionarRpa('novo usuário pendente de verificação');
+
     return res.status(201).json({
       message: 'Usuário criado com sucesso! O código de ativação chegará no seu e-mail em instantes.'
     });
@@ -181,6 +206,7 @@ export const reenviarCodigo = async (req, res) => {
     usuario.email_enviado = false
 
     await usuario.save();
+    acionarRpa('reenvio de código de verificação');
 
     return res.json({ message: "Novo código gerado. O e-mail chegará em instantes." });
 
