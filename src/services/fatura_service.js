@@ -133,56 +133,66 @@ export default class FaturaService {
     const contaId = this.normalizarIdNumerico(conta_id, 'conta_id')
     const data = this.normalizarData(data_compra)
 
-    let dia = data.getDate()
-    let mes = data.getMonth() + 1
-    let ano = data.getFullYear()
-
     const DIA_FECHAMENTO = 10
     const DIA_VENCIMENTO = 20
 
-    if (dia > DIA_FECHAMENTO) {
-      mes += 1
+    for (let deslocamentoMes = 0; deslocamentoMes < 24; deslocamentoMes += 1) {
+      let dia = data.getDate()
+      let mes = data.getMonth() + 1
+      let ano = data.getFullYear()
 
-      if (mes > 12) {
-        mes = 1
+      if (dia > DIA_FECHAMENTO) {
+        mes += 1
+      }
+
+      mes += deslocamentoMes
+
+      while (mes > 12) {
+        mes -= 12
         ano += 1
       }
-    }
 
-    const mesReferencia = `${ano}-${String(mes).padStart(2, '0')}`
+      const mesReferencia = `${ano}-${String(mes).padStart(2, '0')}`
 
-    let fatura = await this.aplicarSession(
-      Fatura.findOne({
-        cartao_id: cartaoId,
-        mes_referencia: mesReferencia
-      }),
-      session
-    )
+      let fatura = await this.aplicarSession(
+        Fatura.findOne({
+          cartao_id: cartaoId,
+          mes_referencia: mesReferencia
+        }),
+        session
+      )
 
-    if (!fatura) {
+      if (!fatura) {
 
-      const dataFechamento = new Date(ano, mes - 1, DIA_FECHAMENTO)
-      const dataVencimento = new Date(ano, mes - 1, DIA_VENCIMENTO)
+        const dataFechamento = new Date(ano, mes - 1, DIA_FECHAMENTO)
+        const dataVencimento = new Date(ano, mes - 1, DIA_VENCIMENTO)
 
-      const dadosFatura = {
-        cartao_id: cartaoId,
-        conta_id: contaId,
-        mes_referencia: mesReferencia,
-        valor_total: 0,
-        data_fechamento: dataFechamento,
-        data_vencimento: dataVencimento,
-        status_fatura: 'ABERTA'
+        const dadosFatura = {
+          cartao_id: cartaoId,
+          conta_id: contaId,
+          mes_referencia: mesReferencia,
+          valor_total: 0,
+          data_fechamento: dataFechamento,
+          data_vencimento: dataVencimento,
+          status_fatura: 'ABERTA'
+        }
+
+        if (session) {
+          const faturasCriadas = await Fatura.create([dadosFatura], { session })
+          fatura = faturasCriadas[0]
+        } else {
+          fatura = await Fatura.create(dadosFatura)
+        }
       }
 
-      if (session) {
-        const faturasCriadas = await Fatura.create([dadosFatura], { session })
-        fatura = faturasCriadas[0]
-      } else {
-        fatura = await Fatura.create(dadosFatura)
+      await this.atualizarFechamentoAutomatico(fatura, session)
+
+      if (fatura.status_fatura === 'ABERTA') {
+        return fatura
       }
     }
 
-    return this.atualizarFechamentoAutomatico(fatura, session)
+    throw new Error('Nao foi possivel encontrar fatura aberta para o cartao')
   }
 
 

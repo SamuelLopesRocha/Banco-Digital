@@ -5,7 +5,7 @@ export class CompraCartaoController {
   // ======================================
   // REALIZAR COMPRA
   // ======================================
-  static async realizarCompra(req, res, next) {
+  static async realizarCompra(req, res) {
     try {
 
       const usuario_id = req.user.usuario_id
@@ -30,7 +30,9 @@ export class CompraCartaoController {
       return res.status(201).json(compra)
 
     } catch (error) {
-      next(error)
+      return res.status(400).json({
+        error: error.message || 'Erro ao realizar compra com cartao'
+      })
     }
   }
 
@@ -38,7 +40,7 @@ export class CompraCartaoController {
   // ======================================
   // LISTAR MINHAS COMPRAS
   // ======================================
-  static async listarMinhasCompras(req, res, next) {
+  static async listarMinhasCompras(req, res) {
     try {
 
       const usuario_id = req.user.usuario_id
@@ -49,7 +51,9 @@ export class CompraCartaoController {
       return res.status(200).json(compras)
 
     } catch (error) {
-      next(error)
+      return res.status(400).json({
+        error: error.message || 'Erro ao listar compras com cartao'
+      })
     }
   }
 
@@ -57,7 +61,7 @@ export class CompraCartaoController {
   // ======================================
   // BUSCAR POR ID
   // ======================================
-  static async buscarPorId(req, res, next) {
+  static async buscarPorId(req, res) {
     try {
 
       const usuario_id = req.user.usuario_id
@@ -69,7 +73,9 @@ export class CompraCartaoController {
       return res.status(200).json(compra)
 
     } catch (error) {
-      next(error)
+      return res.status(400).json({
+        error: error.message || 'Erro ao buscar compra com cartao'
+      })
     }
   }
 
@@ -77,7 +83,7 @@ export class CompraCartaoController {
   // ======================================
   // CANCELAR COMPRA
   // ======================================
-  static async cancelarCompra(req, res, next) {
+  static async cancelarCompra(req, res) {
     try {
 
       const usuario_id = req.user.usuario_id
@@ -89,7 +95,9 @@ export class CompraCartaoController {
       return res.status(200).json(compra)
 
     } catch (error) {
-      next(error)
+      return res.status(400).json({
+        error: error.message || 'Erro ao cancelar compra com cartao'
+      })
     }
   }
 
