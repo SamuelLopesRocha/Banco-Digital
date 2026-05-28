@@ -32,7 +32,7 @@ const usuarioSchema = new mongoose.Schema({
 });
 
 usuarioSchema.pre('save', async function () {
-  if (this.isNew) {
+  if (this.isNew && !this.usuario_id) {
     const ultimo = await mongoose.model('Usuario').findOne().sort({ usuario_id: -1 });
     this.usuario_id = ultimo ? ultimo.usuario_id + 1 : 1;
   }

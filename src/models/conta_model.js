@@ -99,7 +99,7 @@ const contaSchema = new mongoose.Schema({
 
 // 🔢 GERAR ID SEQUENCIAL AUTOMÁTICO
 contaSchema.pre('save', async function () {
-  if (this.isNew) {
+  if (this.isNew && !this.id_conta) {
     const ultimaConta = await mongoose.model('Conta')
       .findOne()
       .sort({ id_conta: -1 });

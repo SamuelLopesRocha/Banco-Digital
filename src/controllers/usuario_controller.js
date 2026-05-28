@@ -2,7 +2,6 @@ import { Usuario } from '../models/usuario_model.js';
 import bcrypt from 'bcryptjs';
 import { Conta } from '../models/conta_model.js';
 import { ChavePix } from '../models/chave_pix_model.js'; 
-import mongoose from 'mongoose';
 
 // 🧠 UTILIDADES MANTIDAS
 function validarCPF(cpf) {
@@ -33,6 +32,18 @@ function gerarDigito(numero) { return (numero.split('').reduce((acc, n) => acc +
 function gerarCodigoVerificacao() { return Math.floor(100000 + Math.random() * 900000).toString(); }
 const CODIGO_EXPIRA_MS = 30 * 60 * 1000;
 
+async function gerarProximoUsuarioId() {
+  const [ultimoUsuario, ultimaConta] = await Promise.all([
+    Usuario.findOne().sort({ usuario_id: -1 }).select('usuario_id').lean(),
+    Conta.findOne().sort({ usuario_id: -1 }).select('usuario_id').lean()
+  ]);
+
+  return Math.max(
+    Number(ultimoUsuario?.usuario_id || 0),
+    Number(ultimaConta?.usuario_id || 0)
+  ) + 1;
+}
+
 // ===================================
 // CREATE
 // ===================================
@@ -59,52 +70,53 @@ export const createUsuario = async (req, res) => {
     const salt = await bcrypt.genSalt(10);
     const senhaHash = await bcrypt.hash(senha, salt);
 
-    const ultimo = await Usuario.findOne().sort({ usuario_id: -1 });
-    const proximoId = ultimo ? ultimo.usuario_id + 1 : 1;
-
-    const session = await mongoose.startSession();
-
+    const proximoId = await gerarProximoUsuarioId();
+    let novoUsuario = null;
+    
     try {
-      await session.withTransaction(async () => {
-        const codigo = gerarCodigoVerificacao();
+      const codigo = gerarCodigoVerificacao();
 
-        const [novoUsuario] = await Usuario.create([{
-          usuario_id: proximoId,
-          nome_completo,
-          cpf,
-          data_nascimento,
-          email,
-          telefone,
-          cidade,
-          estado,
-          cep,
-          numero,
-          complemento,
-          senha: senhaHash,
-          status_conta: 'INATIVA',
-          codigo_verificacao: codigo,
-          codigo_expira: Date.now() + CODIGO_EXPIRA_MS,
-          email_enviado: false
-        }], { session });
-
-        const numeroConta = gerarNumeroConta();
-        const digito = gerarDigito(numeroConta);
-
-        await Conta.create([{
-          usuario_id: novoUsuario.usuario_id,
-          agencia: '0001',
-          numero_conta: numeroConta,
-          digito: digito,
-          tipo_conta: 'CORRENTE',
-          saldo: 0,
-          limite_credito: 200,
-          limite_utilizado: 0,
-          taxa_manutencao: 0,
-          permite_cheque_especial: true
-        }], { session });
+      novoUsuario = await Usuario.create({
+        usuario_id: proximoId,
+        nome_completo,
+        cpf,
+        data_nascimento,
+        email,
+        telefone,
+        cidade,
+        estado,
+        cep,
+        numero,
+        complemento,
+        senha: senhaHash,
+        status_conta: 'INATIVA',
+        codigo_verificacao: codigo,
+        codigo_expira: Date.now() + CODIGO_EXPIRA_MS,
+        email_enviado: false
       });
-    } finally {
-      await session.endSession();
+
+      const numeroConta = gerarNumeroConta();
+      const digito = gerarDigito(numeroConta);
+
+      await Conta.create({
+        usuario_id: novoUsuario.usuario_id,
+        agencia: '0001',
+        numero_conta: numeroConta,
+        digito: digito,
+        tipo_conta: 'CORRENTE',
+        saldo: 0,
+        limite_credito: 200,
+        limite_utilizado: 0,
+        taxa_manutencao: 0,
+        permite_cheque_especial: true
+      });
+    } catch (error) {
+      if (novoUsuario?._id) {
+        await Usuario.deleteOne({ _id: novoUsuario._id }).catch((rollbackError) => {
+          console.error('Erro ao desfazer usuário sem conta:', rollbackError);
+        });
+      }
+      throw error;
     }
 
     // Removido o Fetch. O Node apenas finaliza com sucesso. O RPA em Python caçará este novo usuário em breve.
